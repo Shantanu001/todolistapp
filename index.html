@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple TODO App</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial;margin:32px;background:#f7f7f8}
+    .app{max-width:600px;margin:0 auto;background:#fff;padding:20px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    input[type=text]{width:100%;padding:10px;border:1px solid #ddd;border-radius:6px}
+    ul{list-style:none;padding:0;margin-top:12px}
+    li{display:flex;align-items:center;justify-content:space-between;padding:8px 6px;border-bottom:1px solid #f0f0f0}
+    .done{text-decoration:line-through;color:#888}
+    button{border:0;background:#e74c3c;color:#fff;padding:6px 10px;border-radius:6px;cursor:pointer}
+    .controls{display:flex;gap:8px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h2>Simple TODO</h2>
+    <input id="newTodo" type="text" placeholder="Add a todo and press Enter" />
+    <ul id="list"></ul>
+    <div style="margin-top:12px;color:#666;font-size:13px">Saved locally in browser localStorage.</div>
+  </div>
+
+  <script>
+    const key = 'simple-todo-items'
+    let items = JSON.parse(localStorage.getItem(key) || '[]')
+
+    const listEl = document.getElementById('list')
+    const input = document.getElementById('newTodo')
+
+    function render(){
+      listEl.innerHTML = ''
+      items.forEach((it, idx) => {
+        const li = document.createElement('li')
+        const label = document.createElement('span')
+        label.textContent = it.text
+        if (it.done) label.className = 'done'
+        label.style.flex = '1'
+        label.style.cursor = 'pointer'
+        label.onclick = () => { items[idx].done = !items[idx].done; save(); render() }
+
+        const controls = document.createElement('div')
+        controls.className = 'controls'
+        const del = document.createElement('button')
+        del.textContent = 'Delete'
+        del.onclick = () => { items.splice(idx,1); save(); render() }
+
+        controls.appendChild(del)
+        li.appendChild(label)
+        li.appendChild(controls)
+        listEl.appendChild(li)
+      })
+    }
+
+    function save(){
+      localStorage.setItem(key, JSON.stringify(items))
+    }
+
+    input.addEventListener('keydown', (e)=>{
+      if (e.key === 'Enter' && input.value.trim()){
+        items.unshift({text: input.value.trim(), done: false})
+        input.value = ''
+        save()
+        render()
+      }
+    })
+
+    render()
+  </script>
+</body>
+</html>
