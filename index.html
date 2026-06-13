@@ -18,14 +18,26 @@
 <body>
   <div class="app">
     <h2>Simple TODO</h2>
-    <input id="newTodo" type="text" placeholder="Add a todo and press Enter" />
+    <input id="newTodo" type="text" placeholder="Add a todo and press Enter" aria-label="New todo" />
     <ul id="list"></ul>
+    <div id="status" role="status" aria-live="polite" style="margin-top:8px;color:#c33;font-size:13px"></div>
     <div style="margin-top:12px;color:#666;font-size:13px">Saved locally in browser localStorage.</div>
   </div>
 
+  <noscript><div style="color:#c00;margin-top:12px">This TODO app requires JavaScript to function.</div></noscript>
+
   <script>
     const key = 'simple-todo-items'
-    let items = JSON.parse(localStorage.getItem(key) || '[]')
+    // Safe load: protect against invalid stored JSON
+    let items = []
+    try {
+      items = JSON.parse(localStorage.getItem(key) || '[]')
+      if (!Array.isArray(items)) items = []
+    } catch (err) {
+      console.warn('Failed to parse stored TODO items - resetting to empty list', err)
+      items = []
+      // status element may not exist yet; will be set after DOM ready
+    }
 
     const listEl = document.getElementById('list')
     const input = document.getElementById('newTodo')
@@ -37,14 +49,24 @@
         const label = document.createElement('span')
         label.textContent = it.text
         if (it.done) label.className = 'done'
+        // Make the label keyboard accessible and expose its state to assistive tech
         label.style.flex = '1'
         label.style.cursor = 'pointer'
+        label.setAttribute('role', 'button')
+        label.setAttribute('tabindex', '0')
+        label.setAttribute('aria-pressed', it.done ? 'true' : 'false')
         label.onclick = () => { items[idx].done = !items[idx].done; save(); render() }
+        label.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); items[idx].done = !items[idx].done; save(); render() }
+        })
 
         const controls = document.createElement('div')
         controls.className = 'controls'
         const del = document.createElement('button')
         del.textContent = 'Delete'
+        // Explicit button type and accessible label
+        del.type = 'button'
+        del.setAttribute('aria-label', `Delete ${it.text}`)
         del.onclick = () => { items.splice(idx,1); save(); render() }
 
         controls.appendChild(del)
@@ -52,10 +74,23 @@
         li.appendChild(controls)
         listEl.appendChild(li)
       })
+      // Announce number of items via status element
+      const status = document.getElementById('status')
+      if (status) {
+        status.textContent = `${items.length} item${items.length === 1 ? '' : 's'}`
+      }
     }
 
     function save(){
-      localStorage.setItem(key, JSON.stringify(items))
+      try {
+        localStorage.setItem(key, JSON.stringify(items))
+        const status = document.getElementById('status')
+        if (status) status.textContent = ''
+      } catch (err) {
+        console.warn('Could not save TODO items to localStorage', err)
+        const status = document.getElementById('status')
+        if (status) status.textContent = 'Could not save items to localStorage (storage unavailable or full). Changes will not persist.'
+      }
     }
 
     input.addEventListener('keydown', (e)=>{
@@ -64,6 +99,19 @@
         input.value = ''
         save()
         render()
+      }
+    })
+
+    // make list announce updates to assistive tech
+    listEl.setAttribute('aria-live', 'polite')
+
+    // If a parse error occurred above, notify the user after DOM is ready
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || '[]')
+      } catch (err) {
+        const status = document.getElementById('status')
+        if (status) status.textContent = 'Saved data was invalid and has been reset.'
       }
     })
 
